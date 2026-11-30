@@ -6,6 +6,7 @@ COURSE INFRASTRUCTURE -- students should not modify this file.
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -67,6 +68,7 @@ def build_parser():
         type=int,
         help="random seed for randomized algorithms",
     )
+    parser.add_argument("--time-budget", type=float, help="optional soft heuristic time budget in seconds")
     parser.add_argument(
         "--output",
         type=Path,
@@ -130,6 +132,10 @@ def main(argv=None):
             problem.register_arguments(parser, preliminary.algorithm)
 
     args = parser.parse_args(argv)
+    if args.time_budget is not None and (not math.isfinite(args.time_budget) or args.time_budget <= 0):
+        parser.error("--time-budget must be finite and positive")
+    if args.time_budget is not None and not args.algorithm.startswith("heuristic"):
+        parser.error("--time-budget is only for heuristics")
     # parse_problem_id has already normalized the CLI value to the canonical ID.
     validate_assigned_problem(args.problem)
     problem = get_problem(args.problem)

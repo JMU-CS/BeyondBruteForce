@@ -176,3 +176,61 @@ python tools/generate_geng_suite.py --n 9 --edges 12:20 --connected --limit 300
 The command prints the corresponding `run_experiments.py` invocation. `geng` is
 **not required for the core checkpoint**, because required instances are already
 materialized in the repository.
+
+### Runner options (v18)
+
+```bash
+python tools/run_experiments.py --suite heuristic_scale --repeats 10 --time-budget 30 --jobs 4
+```
+
+- `--repeats N`: total heuristic trials per instance and algorithm. Unless
+  overridden, the original manifest seed/repeat schedule is unchanged. With
+  this option, retain manifest seeds where possible and add distinct seeds.
+  `--seed S` instead starts a consecutive seed schedule at S. Both heuristics
+  get the same schedule. For required randomized suites use at least three
+  distinct seeds. Exact solvers are unchanged unless `--repeat-exact` is added.
+- `--time-budget S`: optional soft wall-clock solver budget in seconds, passed
+  as `args.time_budget`. The solver must cooperate and return its best feasible
+  solution before the hard timeout. Use `getattr(args, 'time_budget', None)`
+  for compatibility with earlier checkpoints; if None, use a finite algorithm
+  default. Use `time.monotonic()` to measure elapsed time.
+- `--timeout S`: hard process wall-clock limit, including input reading and
+  validation. An explicit hard timeout (or scaled manifest timeout) must
+  exceed the soft budget. If neither is supplied, the heuristic timeout is
+  increased as needed to allow at least two seconds or 10% extra time. Exact
+  and bound timeouts keep their original semantics.
+- `--jobs N`: at most N simultaneous subprocesses. Independent trials and
+  exact frontier families may overlap, but each exact frontier/algorithm chain
+  preserves its timeout retirement policy. Use one job for reliable runtime
+  comparisons. Choose a job count that fits available CPU and memory.
+- `--instance ID` and `--algorithm heuristic1`: select manifest entries and
+  algorithms; repeat either option for more selections. Filtered runs and
+  alternate manifests default to `experiments/exploratory/` rather than
+  overwriting final results. Explicit output directories are supported.
+
+JSON/CSV rows include the budget, hard timeout and job count. Interrupted
+runs may leave a timestamped `.partial.jsonl` journal of completed job results;
+this is not a final submission file. The standard JSON/CSV filenames remain.
+
+### Exhaustive non-isomorphic graph generation
+
+The original `--limit` option generates only a prefix (default 250). Use
+`--all` to enumerate every graph in the selected class. For example:
+
+```bash
+python tools/generate_geng_suite.py --problem mvc --n 6 --all \
+    --algorithm exhaustive --algorithm heuristic1 --no-bound
+python tools/run_experiments.py --problem mvc \
+    --manifest benchmarks/minimum_vertex_cover/external/geng/geng_n6/manifest.json \
+    --suite geng_n6 --jobs 4 --repeats 3
+```
+
+Use `--connected` to restrict to connected graphs, `--edges 8:12` to restrict
+edge counts, and `--name` to create a distinct suite. The wrapper records the
+actual edge count, whether generation was exhaustive, and the generator command.
+Graph6 is already supported by the course readers. There are 156 unlabeled
+simple graphs on six vertices, 1,044 on seven, 12,346 on eight, and 274,668 on
+nine. Start small: each graph becomes a separate input file and each trial a
+separate process. Non-isomorphic enumeration does not cover every labeling;
+ordering-sensitive heuristics may behave differently on relabeled graphs.
+TSP is excluded because geng generates unweighted simple graphs.
